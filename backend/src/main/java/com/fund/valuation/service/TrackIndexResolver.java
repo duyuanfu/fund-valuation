@@ -12,9 +12,15 @@ import java.util.Map;
 @Component
 public class TrackIndexResolver {
 
+    private static final Map<String, String> CODE_TARGET_MAP = new LinkedHashMap<>();
     private static final Map<String, String> KEYWORD_INDEX = new LinkedHashMap<>();
 
     static {
+        // 明确的联接基金代码 -> 目标场内ETF映射 (最高优先级)
+        CODE_TARGET_MAP.put("020465", "1.561980"); // 招商中证半导体产业ETF发起式联接C -> 目标ETF 561980 (半导体设备ETF招商)
+        CODE_TARGET_MAP.put("008888", "0.159995"); // 华夏国证半导体芯片ETF联接C -> 目标ETF 159995 (芯片ETF华夏)
+        CODE_TARGET_MAP.put("025857", "0.159326"); // 华夏中证电网设备主题ETF发起式联接C -> 目标ETF 159326 (电网设备ETF华夏)
+
         // 名称关键词 -> 指数 secid(与行情接口对齐)
         KEYWORD_INDEX.put("沪深300", "1.000300");
         KEYWORD_INDEX.put("中证800", "1.000906");
@@ -49,6 +55,8 @@ public class TrackIndexResolver {
         KEYWORD_INDEX.put("芯片", "0.980017");
         KEYWORD_INDEX.put("半导体", "2.931865");
         KEYWORD_INDEX.put("光伏", "2.931151");
+        KEYWORD_INDEX.put("电网设备", "0.159326");
+        KEYWORD_INDEX.put("电网", "0.159326");
         KEYWORD_INDEX.put("新能源", "1.000941");
         KEYWORD_INDEX.put("储能电池", "0.159566");
         KEYWORD_INDEX.put("储能", "0.159566");
@@ -82,6 +90,9 @@ public class TrackIndexResolver {
      * 解析跟踪指数 secid,无法识别返回 null。
      */
     public String resolve(String fundCode, String fundName) {
+        if (fundCode != null && CODE_TARGET_MAP.containsKey(fundCode)) {
+            return CODE_TARGET_MAP.get(fundCode);
+        }
         if (fundName == null || fundName.isBlank()) {
             return null;
         }

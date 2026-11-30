@@ -17,6 +17,7 @@ public class DailyReminderTemplateService {
 
     public static final String DEFAULT_WEBSITE_URL = "https://fund.trythis.pw/";
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy年MM月dd日");
+    private static final java.time.ZoneId SHANGHAI_ZONE = java.time.ZoneId.of("Asia/Shanghai");
 
     /**
      * 兼容老接口
@@ -40,7 +41,7 @@ public class DailyReminderTemplateService {
                                   List<EstimateResult> watchlist,
                                   boolean hideAmount,
                                   String websiteUrl) {
-        String todayStr = LocalDate.now().format(DATE_FMT);
+        String todayStr = LocalDate.now(SHANGHAI_ZONE).format(DATE_FMT);
         boolean isEvening = remindTime != null && (remindTime.startsWith("2") || remindTime.startsWith("19"));
         String timeDisplay = (remindTime != null && !remindTime.isBlank()) ? remindTime : "21:30";
         String subtitle = isEvening ? "今日收盘净值确认 · 官方收益出炉" : "收盘前30分钟 · 调仓黄金决策窗口";
@@ -237,7 +238,7 @@ public class DailyReminderTemplateService {
                                  List<EstimateResult> watchlist,
                                  boolean hideAmount,
                                  String websiteUrl) {
-        String todayStr = LocalDate.now().format(DATE_FMT);
+        String todayStr = LocalDate.now(SHANGHAI_ZONE).format(DATE_FMT);
         boolean isEvening = remindTime != null && (remindTime.startsWith("2") || remindTime.startsWith("19"));
         String timeDisplay = (remindTime != null && !remindTime.isBlank()) ? remindTime : "21:30";
         String mainTitle = isEvening ? ("### 📈 " + timeDisplay + " 今日基金收益与持仓日报\n\n") : ("### 📈 " + timeDisplay + " 盘中估值与持仓日报\n\n");

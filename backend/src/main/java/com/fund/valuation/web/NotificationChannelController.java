@@ -20,6 +20,7 @@ import java.util.Map;
 public class NotificationChannelController {
 
     private final UserNotificationChannelService channelService;
+    private final com.fund.valuation.scheduler.DailyReminderScheduler dailyReminderScheduler;
 
     @GetMapping
     public ResponseEntity<NotificationChannelView> getChannel(HttpServletRequest request) {
@@ -97,6 +98,21 @@ public class NotificationChannelController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "微信推送异常"));
+        }
+    }
+
+    @PostMapping("/test-daily-reminder")
+    public ResponseEntity<?> testDailyReminder(HttpServletRequest request,
+                                               @org.springframework.web.bind.annotation.RequestParam(defaultValue = "intraday") String type) {
+        String username = currentUser(request);
+        boolean isEvening = "evening".equalsIgnoreCase(type);
+        try {
+            Map<String, Object> result = dailyReminderScheduler.executeUserReminderDirectly(username, isEvening);
+            return ResponseEntity.ok(result);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "即时日报测试发送异常"));
         }
     }
 

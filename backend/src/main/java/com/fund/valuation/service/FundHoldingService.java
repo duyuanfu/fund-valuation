@@ -134,7 +134,8 @@ public class FundHoldingService {
             String type = fund.getType();
             if (com.fund.valuation.common.FundType.ACTIVE.getCode().equals(type)
                     || com.fund.valuation.common.FundType.MIXED.getCode().equals(type)
-                    || com.fund.valuation.common.FundType.ENHANCED.getCode().equals(type)) {
+                    || com.fund.valuation.common.FundType.ENHANCED.getCode().equals(type)
+                    || com.fund.valuation.common.FundType.INDEX.getCode().equals(type)) {
                 try {
                     refreshOne(fund);
                     holdings = getHoldings(fund.getCode());

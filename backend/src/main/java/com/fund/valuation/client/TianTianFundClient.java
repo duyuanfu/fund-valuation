@@ -136,30 +136,39 @@ public class TianTianFundClient {
             }
 
             JsonNode stockList = data.path("fundStocks");
-            if (stockList.isMissingNode() || !stockList.isArray() || stockList.isEmpty()) {
-                return null;
+            List<HoldingRow> rows = new ArrayList<>();
+            if (stockList != null && stockList.isArray() && !stockList.isEmpty()) {
+                for (JsonNode item : stockList) {
+                    String stockCode = item.path("GPDM").asText().trim();
+                    String stockName = item.path("GPJC").asText().trim();
+                    String weightStr = item.path("JZBL").asText().trim();
+                    if (!stockCode.matches("\\d{6}")) {
+                        continue;
+                    }
+                    BigDecimal weight = null;
+                    try {
+                        weight = new BigDecimal(weightStr);
+                    } catch (Exception ignored) {
+                    }
+                    // 合规性校验: 占净值比例必须在合理范围 (0 ~ 100%)
+                    if (weight == null || weight.compareTo(BigDecimal.ZERO) <= 0 || weight.compareTo(BigDecimal.valueOf(100)) > 0) {
+                        continue;
+                    }
+                    rows.add(new HoldingRow(stockCode, stockName, weight));
+                    if (rows.size() >= 10) {
+                        break;
+                    }
+                }
             }
 
-            List<HoldingRow> rows = new ArrayList<>();
-            for (JsonNode item : stockList) {
-                String stockCode = item.path("GPDM").asText().trim();
-                String stockName = item.path("GPJC").asText().trim();
-                String weightStr = item.path("JZBL").asText().trim();
-                if (!stockCode.matches("\\d{6}")) {
-                    continue;
-                }
-                BigDecimal weight = null;
-                try {
-                    weight = new BigDecimal(weightStr);
-                } catch (Exception ignored) {
-                }
-                // 合规性校验: 占净值比例必须在合理范围 (0 ~ 100%)
-                if (weight == null || weight.compareTo(BigDecimal.ZERO) <= 0 || weight.compareTo(BigDecimal.valueOf(100)) > 0) {
-                    continue;
-                }
-                rows.add(new HoldingRow(stockCode, stockName, weight));
-                if (rows.size() >= 10) {
-                    break;
+            // 若无底层直投股票但存在目标场内ETF (联接基金专有特征，如020465持有561980)，将目标场内ETF作为主仓位(标准配比90%~95%)
+            if (rows.isEmpty() && data.hasNonNull("ETFCODE") && !data.path("ETFCODE").asText().isBlank()) {
+                String etfCode = data.path("ETFCODE").asText().trim();
+                String etfName = data.hasNonNull("ETFSHORTNAME") && !data.path("ETFSHORTNAME").asText().isBlank()
+                        ? data.path("ETFSHORTNAME").asText().trim()
+                        : "目标ETF";
+                if (etfCode.matches("\\d{6}")) {
+                    rows.add(new HoldingRow(etfCode, etfName, new BigDecimal("95.00")));
                 }
             }
             return rows.isEmpty() ? null : new HoldingData(reportDate, rows);

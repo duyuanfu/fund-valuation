@@ -124,9 +124,26 @@ public class ValuationEngine {
      * 指数型:估算涨跌幅 = 跟踪指数涨跌幅。
      */
     private Result indexStrategy(Fund fund, List<FundHolding> holdings) {
-        String trackIndex = fund.getTrackIndex();
-        if (trackIndex == null && trackIndexResolver != null) {
+        // 1. 若基金重仓持有场内目标ETF（联接基金核心特征，单只权重>=80%），优先采用该目标ETF实时行情并做0.95仓位贴水
+        if (holdings != null && !holdings.isEmpty()) {
+            FundHolding primary = holdings.get(0);
+            if (isEtfCode(primary.getStockCode()) && primary.getWeight() != null && primary.getWeight().doubleValue() >= 80.0) {
+                String onMarketSecid = SecCodeConverter.toSecid(primary.getStockCode());
+                Quote etfQ = onMarketSecid == null ? null : quoteService.getFreshQuote(onMarketSecid);
+                if (etfQ != null && etfQ.pctChg() != null) {
+                    BigDecimal pct = etfQ.pctChg().multiply(BigDecimal.valueOf(0.95)).setScale(4, RoundingMode.HALF_UP);
+                    return new Result(pct, false, null, etfQ.quoteTs());
+                }
+            }
+        }
+
+        // 2. 指数映射优先由权威字典代码/名称解析 (解决数据库历史残留错误静态索引问题)
+        String trackIndex = null;
+        if (trackIndexResolver != null) {
             trackIndex = trackIndexResolver.resolve(fund.getCode(), fund.getName());
+        }
+        if (trackIndex == null) {
+            trackIndex = fund.getTrackIndex();
         }
         if (trackIndex == null) {
             log.warn("fund {} index type but no track index, fallback to holdings", fund.getCode());

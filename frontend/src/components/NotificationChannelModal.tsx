@@ -37,6 +37,7 @@ export function NotificationChannelModal({ open, onClose, onSuccess }: Notificat
   const [saving, setSaving] = useState(false)
   const [testingEmail, setTestingEmail] = useState(false)
   const [testingServerchan, setTestingServerchan] = useState(false)
+  const [testingDaily, setTestingDaily] = useState(false)
   const [selectedIntradayTime, setSelectedIntradayTime] = useState<string>('14:30')
   const [selectedEveningTime, setSelectedEveningTime] = useState<string>('21:30')
 
@@ -188,6 +189,28 @@ export function NotificationChannelModal({ open, onClose, onSuccess }: Notificat
     }
   }
 
+  const handleTestDailyReminder = async () => {
+    setTestingDaily(true)
+    try {
+      const currentValues = form.getFieldsValue()
+      await api.updateNotificationChannel({
+        ...currentValues,
+        remindTime: selectedIntradayTime,
+        eveningRemindTime: selectedEveningTime,
+      }).catch(() => {})
+      const res = await api.testNotificationDailyReminder('intraday')
+      if (res.success) {
+        message.success(res.message || '今日盘中快报已即时发送，请检查邮箱与微信！')
+      } else {
+        message.warning(res.message || '发送未完全成功，请检查邮箱或SendKey配置')
+      }
+    } catch (e: any) {
+      message.error(e?.message || '模拟推送失败')
+    } finally {
+      setTestingDaily(false)
+    }
+  }
+
   return (
     <Modal
       title={
@@ -202,6 +225,14 @@ export function NotificationChannelModal({ open, onClose, onSuccess }: Notificat
       centered
       destroyOnClose
       footer={[
+        <Button
+          key="test-daily"
+          loading={testingDaily}
+          onClick={handleTestDailyReminder}
+          style={{ borderRadius: 8, marginRight: 'auto' }}
+        >
+          立即模拟推送今日快报
+        </Button>,
         <Button key="cancel" onClick={onClose} style={{ borderRadius: 8 }}>
           取消
         </Button>,

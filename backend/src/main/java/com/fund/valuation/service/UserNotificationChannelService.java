@@ -96,7 +96,12 @@ public class UserNotificationChannelService {
         entity.setEmail(req.email() != null ? req.email().trim() : "");
         entity.setEmailEnabled(req.emailEnabled() != null ? req.emailEnabled() : true);
         entity.setWechatChannelType("serverchan");
-        entity.setServerchanKey(req.serverchanKey() != null ? req.serverchanKey().trim() : "");
+        String sKey = req.serverchanKey() != null ? req.serverchanKey().trim() : "";
+        if (sKey.isBlank() && entity.getWechatWebhookUrl() != null && !entity.getWechatWebhookUrl().isBlank()) {
+            sKey = entity.getWechatWebhookUrl().trim();
+        }
+        entity.setServerchanKey(sKey);
+        entity.setWechatWebhookUrl(sKey);
         entity.setWechatEnabled(req.wechatEnabled() != null ? req.wechatEnabled() : true);
         entity.setRemindEnabled(req.remindEnabled() != null ? req.remindEnabled() : true);
         entity.setRemindTime(req.remindTime() != null && !req.remindTime().isBlank() ? req.remindTime().trim() : "14:30");
@@ -220,12 +225,23 @@ public class UserNotificationChannelService {
                 channelMapper.updateById(entity);
             }
         } else {
-            if (entity == null || entity.getServerchanKey() == null || entity.getServerchanKey().isBlank()) {
+            String existingKey = (entity != null && entity.getServerchanKey() != null && !entity.getServerchanKey().isBlank())
+                    ? entity.getServerchanKey().trim()
+                    : (entity != null && entity.getWechatWebhookUrl() != null ? entity.getWechatWebhookUrl().trim() : null);
+            if (existingKey == null || existingKey.isBlank()) {
                 throw new IllegalArgumentException("请先输入 Server酱 SendKey（以 SCT 开头）");
             }
         }
 
         wxNotificationService.sendTestWechat(entity);
+    }
+
+    public UserNotificationChannel getEntity(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return null;
+        }
+        return channelMapper.selectOne(new LambdaQueryWrapper<UserNotificationChannel>()
+                .eq(UserNotificationChannel::getUserId, userId));
     }
 
     public void testWechat(String userId) {
@@ -270,7 +286,7 @@ public class UserNotificationChannelService {
         final String targetTime = eveningRemindTime;
         return channelMapper.selectList(new LambdaQueryWrapper<UserNotificationChannel>()
                 .and(w -> w.eq(UserNotificationChannel::getEveningRemindEnabled, true)
-                        .or().isNull(UserNotificationChannel::getEveningRemindEnabled))
+                            .or().isNull(UserNotificationChannel::getEveningRemindEnabled))
                 .and(w -> w.eq(UserNotificationChannel::getEmailEnabled, true)
                         .or().eq(UserNotificationChannel::getWechatEnabled, true))
                 .and(w -> w.eq(UserNotificationChannel::getEveningRemindTime, targetTime)
@@ -278,11 +294,14 @@ public class UserNotificationChannelService {
     }
 
     private NotificationChannelView toView(UserNotificationChannel e) {
+        String serverchanKey = (e.getServerchanKey() != null && !e.getServerchanKey().isBlank())
+                ? e.getServerchanKey().trim()
+                : (e.getWechatWebhookUrl() != null ? e.getWechatWebhookUrl().trim() : "");
         return new NotificationChannelView(
                 e.getEmail(),
                 e.getEmailEnabled(),
                 "serverchan",
-                e.getServerchanKey(),
+                serverchanKey,
                 e.getWechatEnabled(),
                 e.getRemindEnabled() != null ? e.getRemindEnabled() : true,
                 e.getRemindTime() != null && !e.getRemindTime().isBlank() ? e.getRemindTime() : "14:30",

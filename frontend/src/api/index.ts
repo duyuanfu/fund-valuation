@@ -287,6 +287,14 @@ export const api = {
       body: wechatTarget ? JSON.stringify({ wechatTarget, wechatChannelType }) : undefined,
     }),
 
+  testNotificationDailyReminder: (type: 'intraday' | 'evening' = 'intraday') =>
+    request<{ success: boolean; message: string; emailStatus?: string; wechatStatus?: string }>(
+      `/api/user/notification-channel/test-daily-reminder?type=${type}`,
+      {
+        method: 'POST',
+      }
+    ),
+
   // 管理后台系统邮件与提醒运维
   getAdminEmailConfig: () => request<EmailConfigView>('/api/admin/email-config'),
 

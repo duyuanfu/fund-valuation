@@ -4,6 +4,11 @@ spring:
   mvc:
     async:
       request-timeout: 1800000
+  task:
+    scheduling:
+      pool:
+        size: 5
+      thread-name-prefix: "fund-scheduler-"
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:fund_valuation}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER:root}

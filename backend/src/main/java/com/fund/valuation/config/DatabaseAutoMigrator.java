@@ -177,6 +177,12 @@ public class DatabaseAutoMigrator {
             addColumnIfNotExists(conn, "sys_email_config", "wxpusher_app_token", "VARCHAR(255) NULL");
             addColumnIfNotExists(conn, "sys_email_config", "wxpusher_qr_url", "VARCHAR(500) NULL");
 
+            // 修复历史残留的错误指数映射 (例如原先误将半导体映射为 0.399959 军工指数)
+            executeSqlQuietly(conn, "UPDATE fund SET track_index = '2.931865' WHERE (track_index = '0.399959' OR track_index = '1.399959') AND (name LIKE '%半导体%' OR name LIKE '%芯片%')");
+            executeSqlQuietly(conn, "UPDATE fund SET track_index = '1.561980' WHERE code = '020465'");
+            executeSqlQuietly(conn, "UPDATE fund SET track_index = '0.159995' WHERE code = '008888'");
+            executeSqlQuietly(conn, "UPDATE user_notification_channel SET serverchan_key = wechat_webhook_url WHERE (serverchan_key IS NULL OR serverchan_key = '') AND wechat_webhook_url IS NOT NULL AND wechat_webhook_url != ''");
+
             // 9. 补齐系统 AI 视觉识图配置表
             executeSqlQuietly(conn, """
                 CREATE TABLE IF NOT EXISTS sys_vision_config (
