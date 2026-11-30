@@ -17,6 +17,8 @@ import com.fund.valuation.service.IntradayValuationRunner;
 import com.fund.valuation.service.QuoteService;
 import com.fund.valuation.service.SysVipConfigService;
 import com.fund.valuation.service.SystemNoticeService;
+import com.fund.valuation.dto.PortfolioView;
+import com.fund.valuation.service.PortfolioService;
 import com.fund.valuation.service.UserManagementService;
 import com.fund.valuation.service.VipOrderService;
 import com.fund.valuation.service.WatchlistService;
@@ -58,6 +60,7 @@ public class AdminController {
     private final FundMapper fundMapper;
     private final SysVipConfigService sysVipConfigService;
     private final VipOrderService vipOrderService;
+    private final PortfolioService portfolioService;
 
     /* ---------------- 用户管理与自选调阅 ---------------- */
 
@@ -119,6 +122,11 @@ public class AdminController {
     @GetMapping("/users/{username}/watchlist")
     public List<EstimateResult> getUserWatchlist(@PathVariable String username) {
         return watchlistService.estimates(username);
+    }
+
+    @GetMapping("/users/{username}/portfolio")
+    public PortfolioView getUserPortfolio(@PathVariable String username) {
+        return portfolioService.getPortfolio(username);
     }
 
     /* ---------------- 交易日历休市管理 ---------------- */

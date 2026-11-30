@@ -31,6 +31,7 @@ public class ValuationEngine {
     private final QuoteService quoteService;
     private final BondEstimator bondEstimator;
     private final AppProperties properties;
+    private final TrackIndexResolver trackIndexResolver;
 
     /**
      * 估算单只基金,无净值基准时返回 null。
@@ -123,11 +124,15 @@ public class ValuationEngine {
      * 指数型:估算涨跌幅 = 跟踪指数涨跌幅。
      */
     private Result indexStrategy(Fund fund, List<FundHolding> holdings) {
-        if (fund.getTrackIndex() == null) {
+        String trackIndex = fund.getTrackIndex();
+        if (trackIndex == null && trackIndexResolver != null) {
+            trackIndex = trackIndexResolver.resolve(fund.getCode(), fund.getName());
+        }
+        if (trackIndex == null) {
             log.warn("fund {} index type but no track index, fallback to holdings", fund.getCode());
             return holdingsStrategy(holdings, true);
         }
-        Quote q = quoteService.getFreshQuote(fund.getTrackIndex());
+        Quote q = quoteService.getFreshQuote(trackIndex);
         if (q == null) {
             // 指数行情暂时缺失时，自动平滑回退至重仓持仓估测兜底
             if (holdings != null && !holdings.isEmpty()) {
@@ -138,7 +143,12 @@ public class ValuationEngine {
             }
             return new Result(BigDecimal.ZERO, true, "跟踪指数行情缺失", LocalDateTime.now());
         }
-        return new Result(q.pctChg(), false, null, q.quoteTs());
+        BigDecimal pct = q.pctChg();
+        // ETF联接基金通常持有目标ETF仓位在 90%~95% 之间（合同法定下限90%），其余为现金或银行存款，引入0.95贴水系数可极大消除与真实净值的日内偏差
+        if (fund.getName() != null && fund.getName().contains("联接") && pct != null) {
+            pct = pct.multiply(BigDecimal.valueOf(0.95)).setScale(4, RoundingMode.HALF_UP);
+        }
+        return new Result(pct, false, null, q.quoteTs());
     }
 
     /**
@@ -149,8 +159,12 @@ public class ValuationEngine {
         boolean stale = false;
         LocalDateTime quoteTs = LocalDateTime.now();
         String message = null;
-        if (fund.getTrackIndex() != null) {
-            Quote q = quoteService.getFreshQuote(fund.getTrackIndex());
+        String trackIndex = fund.getTrackIndex();
+        if (trackIndex == null && trackIndexResolver != null) {
+            trackIndex = trackIndexResolver.resolve(fund.getCode(), fund.getName());
+        }
+        if (trackIndex != null) {
+            Quote q = quoteService.getFreshQuote(trackIndex);
             if (q != null) {
                 indexPct = q.pctChg();
                 quoteTs = q.quoteTs();
@@ -184,7 +198,20 @@ public class ValuationEngine {
                 continue;
             }
             String secid = SecCodeConverter.toSecid(h.getStockCode());
-            Quote q = secid == null ? null : quoteService.getFreshQuote(secid);
+            Quote q = null;
+            // 针对联接基金/FOF重仓场内ETF时（代码如 51xxxx, 56xxxx, 58xxxx, 15xxxx, 16xxxx），优先穿透底层标的指数，避免场内ETF涨跌停（如10%）导致的严重折溢价偏差
+            if (isEtfCode(h.getStockCode()) && trackIndexResolver != null) {
+                String underlyingIndex = trackIndexResolver.resolve(h.getStockCode(), h.getStockName());
+                if (underlyingIndex != null) {
+                    Quote idxQ = quoteService.getFreshQuote(underlyingIndex);
+                    if (idxQ != null && idxQ.pctChg() != null) {
+                        q = idxQ;
+                    }
+                }
+            }
+            if (q == null) {
+                q = secid == null ? null : quoteService.getFreshQuote(secid);
+            }
             if (q == null) {
                 continue;
             }
@@ -198,6 +225,14 @@ public class ValuationEngine {
         boolean stale = used < holdings.size();
         String message = markMissing && holdings.isEmpty() ? "无持仓数据" : null;
         return new Result(pct, stale, message, latest);
+    }
+
+    private boolean isEtfCode(String code) {
+        if (code == null || code.length() != 6) {
+            return false;
+        }
+        return code.startsWith("51") || code.startsWith("56") || code.startsWith("58")
+                || code.startsWith("15") || code.startsWith("16");
     }
 
     /**

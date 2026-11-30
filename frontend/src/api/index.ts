@@ -178,6 +178,9 @@ export const api = {
   getUserWatchlist: (username: string) =>
     request<EstimateResult[]>(`/api/admin/users/${encodeURIComponent(username)}/watchlist`),
 
+  getUserPortfolio: (username: string) =>
+    request<PortfolioView>(`/api/admin/users/${encodeURIComponent(username)}/portfolio`),
+
   getCalendarHolidays: () => request<CalendarHolidaysResponse>('/api/admin/calendar/holidays'),
 
   addCalendarHoliday: (date: string, description: string) =>

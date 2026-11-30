@@ -50,6 +50,7 @@ import {
   AlipayCircleOutlined,
   MailOutlined,
   CameraOutlined,
+  PieChartOutlined,
 } from '@ant-design/icons'
 import { api, sseUrl } from '../api'
 import type {
@@ -59,6 +60,8 @@ import type {
   EstimateResult,
   FundView,
   VipOrderView,
+  PortfolioView,
+  PositionItemView,
 } from '../api/types'
 import { FUND_TYPE_COLOR, FUND_TYPE_LABEL } from '../api/types'
 import { colorOf, fmtNav, fmtPct } from '../utils/format'
@@ -77,6 +80,11 @@ export default function AdminPage() {
   const [userWatchlist, setUserWatchlist] = useState<EstimateResult[]>([])
   const [loadingWatchlist, setLoadingWatchlist] = useState(false)
   const [watchlistModalOpen, setWatchlistModalOpen] = useState(false)
+
+  // 调阅持仓状态
+  const [userPortfolio, setUserPortfolio] = useState<PortfolioView | null>(null)
+  const [loadingPortfolio, setLoadingPortfolio] = useState(false)
+  const [portfolioModalOpen, setPortfolioModalOpen] = useState(false)
 
   // 用户搜索与筛选
   const [userKeyword, setUserKeyword] = useState('')
@@ -144,16 +152,6 @@ export default function AdminPage() {
     }
   }
 
-  const handleToggleRole = async (username: string, currentRole: string) => {
-    const nextRole = currentRole === 'ADMIN' ? 'USER' : 'ADMIN'
-    try {
-      await api.updateUserRole(username, nextRole)
-      message.success(`已将用户 ${username} 角色调整为 ${nextRole}`)
-      loadUsers()
-    } catch (e) {
-      message.error((e as Error).message)
-    }
-  }
 
   const handleDeleteUser = async (username: string) => {
     try {
@@ -233,6 +231,20 @@ export default function AdminPage() {
       message.error((e as Error).message)
     } finally {
       setLoadingWatchlist(false)
+    }
+  }
+
+  const handleViewPortfolio = async (u: UserView) => {
+    setSelectedUser(u)
+    setPortfolioModalOpen(true)
+    setLoadingPortfolio(true)
+    try {
+      const res = await api.getUserPortfolio(u.username)
+      setUserPortfolio(res)
+    } catch (e) {
+      message.error((e as Error).message)
+    } finally {
+      setLoadingPortfolio(false)
     }
   }
 
@@ -1116,15 +1128,26 @@ export default function AdminPage() {
                           ) : (
                             <>
                               {record.role !== 'ADMIN' && (
-                                <Button
-                                  type="link"
-                                  size="small"
-                                  icon={<EyeOutlined />}
-                                  onClick={() => handleViewWatchlist(record)}
-                                  style={{ padding: '0 4px', whiteSpace: 'nowrap' }}
-                                >
-                                  调阅自选
-                                </Button>
+                                <>
+                                  <Button
+                                    type="link"
+                                    size="small"
+                                    icon={<EyeOutlined />}
+                                    onClick={() => handleViewWatchlist(record)}
+                                    style={{ padding: '0 4px', whiteSpace: 'nowrap' }}
+                                  >
+                                    调阅自选
+                                  </Button>
+                                  <Button
+                                    type="link"
+                                    size="small"
+                                    icon={<PieChartOutlined />}
+                                    onClick={() => handleViewPortfolio(record)}
+                                    style={{ padding: '0 4px', whiteSpace: 'nowrap', color: '#2563eb' }}
+                                  >
+                                    调阅持仓
+                                  </Button>
+                                </>
                               )}
                               <Button
                                 type="link"
@@ -1135,14 +1158,6 @@ export default function AdminPage() {
                               >
                                 VIP 设置
                               </Button>
-                              <Popconfirm
-                                title={`确定要将用户设为 ${record.role === 'ADMIN' ? 'USER' : 'ADMIN'} 吗？`}
-                                onConfirm={() => handleToggleRole(record.username, record.role)}
-                              >
-                                <Button type="link" size="small" style={{ padding: '0 4px', whiteSpace: 'nowrap' }}>
-                                  {record.role === 'ADMIN' ? '降为用户' : '设为管理员'}
-                                </Button>
-                              </Popconfirm>
                               <Popconfirm
                                 title={`确定要${record.status === 'NORMAL' ? '停用禁用' : '恢复授权'}该用户吗？`}
                                 onConfirm={() => handleToggleStatus(record.username, record.status)}
@@ -2502,6 +2517,166 @@ export default function AdminPage() {
         />
       </Modal>
 
+      {/* 调阅用户持仓估值与收益弹窗 */}
+      <Modal
+        title={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <PieChartOutlined style={{ color: '#2563eb', fontSize: 18 }} />
+            <span>调阅用户【{selectedUser?.username}】的真实持仓估值</span>
+            {userPortfolio?.items && (
+              <Tag color="blue" style={{ borderRadius: 6, marginLeft: 4 }}>
+                持仓 {userPortfolio.items.length} 只
+              </Tag>
+            )}
+          </div>
+        }
+        open={portfolioModalOpen}
+        onCancel={() => setPortfolioModalOpen(false)}
+        footer={null}
+        width={850}
+      >
+        {userPortfolio?.summary && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              gap: 12,
+              padding: '12px 16px',
+              background: '#f8fafc',
+              borderRadius: 8,
+              border: '1px solid #e2e8f0',
+              marginBottom: 16,
+            }}
+          >
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>总持有金额</Text>
+              <div style={{ fontSize: 16, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+                {userPortfolio.summary.totalHoldingAmount != null
+                  ? `${userPortfolio.summary.totalHoldingAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元`
+                  : '--'}
+              </div>
+            </div>
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>今日估算收益</Text>
+              <div
+                style={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  marginTop: 2,
+                  color: colorOf(userPortfolio.summary.totalTodayIncomePct),
+                }}
+              >
+                {userPortfolio.summary.totalTodayIncome != null
+                  ? `${userPortfolio.summary.totalTodayIncome > 0 ? '+' : ''}${userPortfolio.summary.totalTodayIncome.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元`
+                  : '--'}
+                <span style={{ fontSize: 12, marginLeft: 4 }}>
+                  ({fmtPct(userPortfolio.summary.totalTodayIncomePct)})
+                </span>
+              </div>
+            </div>
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>持仓总成本</Text>
+              <div style={{ fontSize: 16, fontWeight: 700, color: '#334155', marginTop: 2 }}>
+                {userPortfolio.summary.totalHoldingAmount != null && userPortfolio.summary.totalHoldingProfit != null
+                  ? `${(userPortfolio.summary.totalHoldingAmount - userPortfolio.summary.totalHoldingProfit).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元`
+                  : '--'}
+              </div>
+            </div>
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>累计总盈亏</Text>
+              <div
+                style={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  marginTop: 2,
+                  color: colorOf(userPortfolio.summary.dynamicTotalProfitRate),
+                }}
+              >
+                {userPortfolio.summary.dynamicTotalProfit != null
+                  ? `${userPortfolio.summary.dynamicTotalProfit > 0 ? '+' : ''}${userPortfolio.summary.dynamicTotalProfit.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元`
+                  : '--'}
+                <span style={{ fontSize: 12, marginLeft: 4 }}>
+                  ({fmtPct(userPortfolio.summary.dynamicTotalProfitRate)})
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <Table
+          dataSource={userPortfolio?.items || []}
+          rowKey="fundCode"
+          loading={loadingPortfolio}
+          pagination={false}
+          size="middle"
+          scroll={{ x: 700 }}
+          locale={{ emptyText: '该用户暂未录入任何持仓基金' }}
+          columns={[
+            {
+              title: '代码',
+              dataIndex: 'fundCode',
+              key: 'fundCode',
+              width: 90,
+              render: (code: string) => <Text code>{code}</Text>,
+            },
+            {
+              title: '基金名称',
+              dataIndex: 'fundName',
+              key: 'fundName',
+              ellipsis: true,
+            },
+            {
+              title: '持有金额',
+              dataIndex: 'holdingAmount',
+              key: 'holdingAmount',
+              align: 'right',
+              width: 125,
+              render: (amt: number | null) => (
+                <Text strong>
+                  {amt != null ? `${amt.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元` : '--'}
+                </Text>
+              ),
+            },
+            {
+              title: '实时估值',
+              dataIndex: 'estimateNav',
+              key: 'estimateNav',
+              align: 'right',
+              width: 90,
+              render: (nav: number | null) => fmtNav(nav),
+            },
+            {
+              title: '今日估算收益',
+              key: 'todayIncome',
+              align: 'right',
+              width: 135,
+              render: (_: any, r: PositionItemView) => (
+                <div style={{ color: colorOf(r.estimatePct) }}>
+                  <span style={{ fontWeight: 650 }}>
+                    {r.todayIncome != null ? `${r.todayIncome > 0 ? '+' : ''}${r.todayIncome.toFixed(2)} 元` : '--'}
+                  </span>
+                  <div style={{ fontSize: 11 }}>{fmtPct(r.estimatePct)}</div>
+                </div>
+              ),
+            },
+            {
+              title: '持仓累计盈亏',
+              key: 'holdingProfit',
+              align: 'right',
+              width: 135,
+              render: (_: any, r: PositionItemView) => (
+                <div style={{ color: colorOf(r.holdingProfitRate) }}>
+                  <span style={{ fontWeight: 650 }}>
+                    {r.holdingProfit != null ? `${r.holdingProfit > 0 ? '+' : ''}${r.holdingProfit.toFixed(2)} 元` : '--'}
+                  </span>
+                  <div style={{ fontSize: 11 }}>{fmtPct(r.holdingProfitRate)}</div>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </Modal>
+
       {/* VIP 资格设置弹窗 */}
       <Modal
         title={`设置用户【${vipUser?.username}】的 VIP 会员资格`}
@@ -2704,6 +2879,18 @@ export default function AdminPage() {
                     style={{ padding: 0 }}
                   >
                     调阅自选
+                  </Button>
+                  <Button
+                    size="small"
+                    type="link"
+                    icon={<PieChartOutlined />}
+                    onClick={() => {
+                      setWatchersModalOpen(false)
+                      handleViewPortfolio(record)
+                    }}
+                    style={{ padding: 0, color: '#2563eb' }}
+                  >
+                    调阅持仓
                   </Button>
                   <Button
                     size="small"

@@ -38,7 +38,7 @@ class ValuationEngineTest {
     @BeforeEach
     void setUp() {
         properties = new AppProperties();
-        engine = new ValuationEngine(holdingService, quoteService, bondEstimator, properties);
+        engine = new ValuationEngine(holdingService, quoteService, bondEstimator, properties, new TrackIndexResolver());
     }
 
     private Fund fund(String type, BigDecimal prevNav) {
