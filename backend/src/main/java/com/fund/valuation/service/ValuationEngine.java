@@ -124,20 +124,7 @@ public class ValuationEngine {
      * 指数型:估算涨跌幅 = 跟踪指数涨跌幅。
      */
     private Result indexStrategy(Fund fund, List<FundHolding> holdings) {
-        // 1. 若基金重仓持有场内目标ETF（联接基金核心特征，单只权重>=80%），优先采用该目标ETF实时行情并做0.95仓位贴水
-        if (holdings != null && !holdings.isEmpty()) {
-            FundHolding primary = holdings.get(0);
-            if (isEtfCode(primary.getStockCode()) && primary.getWeight() != null && primary.getWeight().doubleValue() >= 80.0) {
-                String onMarketSecid = SecCodeConverter.toSecid(primary.getStockCode());
-                Quote etfQ = onMarketSecid == null ? null : quoteService.getFreshQuote(onMarketSecid);
-                if (etfQ != null && etfQ.pctChg() != null) {
-                    BigDecimal pct = etfQ.pctChg().multiply(BigDecimal.valueOf(0.95)).setScale(4, RoundingMode.HALF_UP);
-                    return new Result(pct, false, null, etfQ.quoteTs());
-                }
-            }
-        }
-
-        // 2. 指数映射优先由权威字典代码/名称解析 (解决数据库历史残留错误静态索引问题)
+        // 1. 优先采用底层标的指数公允价值（穿透公允价值，彻底解决主板场内ETF遭遇10%涨跌停焊死而底层暴涨暴跌导致的严重失真）
         String trackIndex = null;
         if (trackIndexResolver != null) {
             trackIndex = trackIndexResolver.resolve(fund.getCode(), fund.getName());
@@ -145,27 +132,39 @@ public class ValuationEngine {
         if (trackIndex == null) {
             trackIndex = fund.getTrackIndex();
         }
-        if (trackIndex == null) {
-            log.warn("fund {} index type but no track index, fallback to holdings", fund.getCode());
-            return holdingsStrategy(holdings, true);
+
+        if (trackIndex != null) {
+            Quote q = quoteService.getFreshQuote(trackIndex);
+            if (q != null && q.pctChg() != null) {
+                BigDecimal pct = q.pctChg();
+                // ETF联接基金通常持有目标ETF仓位在 90%~95% 之间（合同法定下限90%），其余为现金或银行存款，引入0.95贴水系数可极大消除与真实净值的日内偏差
+                if (fund.getName() != null && fund.getName().contains("联接") && pct != null) {
+                    pct = pct.multiply(BigDecimal.valueOf(0.95)).setScale(4, RoundingMode.HALF_UP);
+                }
+                return new Result(pct, false, null, q.quoteTs());
+            }
         }
-        Quote q = quoteService.getFreshQuote(trackIndex);
-        if (q == null) {
-            // 指数行情暂时缺失时，自动平滑回退至重仓持仓估测兜底
-            if (holdings != null && !holdings.isEmpty()) {
-                Result h = holdingsStrategy(holdings, false);
-                if (!h.stale()) {
-                    return h;
+
+        // 2. 标的指数行情缺失时，若持有目标场内ETF，穿透获取场内ETF二级市场行情作为降级兜底
+        if (holdings != null && !holdings.isEmpty()) {
+            FundHolding primary = holdings.get(0);
+            if (isEtfCode(primary.getStockCode()) && primary.getWeight() != null && primary.getWeight().doubleValue() >= 80.0) {
+                String onMarketSecid = SecCodeConverter.toSecid(primary.getStockCode());
+                Quote etfQ = onMarketSecid == null ? null : quoteService.getFreshQuote(onMarketSecid);
+                if (etfQ != null && etfQ.pctChg() != null) {
+                    BigDecimal pct = etfQ.pctChg().multiply(BigDecimal.valueOf(0.95)).setScale(4, RoundingMode.HALF_UP);
+                    return new Result(pct, false, "标的指数缺失，降级采用目标ETF行情兜底", etfQ.quoteTs());
                 }
             }
-            return new Result(BigDecimal.ZERO, true, "跟踪指数行情缺失", LocalDateTime.now());
+            // 回退至重仓持仓估测兜底
+            Result h = holdingsStrategy(holdings, false);
+            if (!h.stale()) {
+                return h;
+            }
         }
-        BigDecimal pct = q.pctChg();
-        // ETF联接基金通常持有目标ETF仓位在 90%~95% 之间（合同法定下限90%），其余为现金或银行存款，引入0.95贴水系数可极大消除与真实净值的日内偏差
-        if (fund.getName() != null && fund.getName().contains("联接") && pct != null) {
-            pct = pct.multiply(BigDecimal.valueOf(0.95)).setScale(4, RoundingMode.HALF_UP);
-        }
-        return new Result(pct, false, null, q.quoteTs());
+
+        log.warn("fund {} index type but no track index, fallback to holdings", fund.getCode());
+        return holdingsStrategy(holdings, true);
     }
 
     /**

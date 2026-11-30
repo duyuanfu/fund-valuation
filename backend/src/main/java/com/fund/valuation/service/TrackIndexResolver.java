@@ -16,10 +16,11 @@ public class TrackIndexResolver {
     private static final Map<String, String> KEYWORD_INDEX = new LinkedHashMap<>();
 
     static {
-        // 明确的联接基金代码 -> 目标场内ETF映射 (最高优先级)
-        CODE_TARGET_MAP.put("020465", "1.561980"); // 招商中证半导体产业ETF发起式联接C -> 目标ETF 561980 (半导体设备ETF招商)
-        CODE_TARGET_MAP.put("008888", "0.159995"); // 华夏国证半导体芯片ETF联接C -> 目标ETF 159995 (芯片ETF华夏)
-        CODE_TARGET_MAP.put("025857", "0.159326"); // 华夏中证电网设备主题ETF发起式联接C -> 目标ETF 159326 (电网设备ETF华夏)
+        // 明确的联接基金代码 -> 标的指数映射 (以底层公允指数优先，避免场内ETF遭遇10%涨跌停板焊死导致严重失真)
+        CODE_TARGET_MAP.put("020465", "2.931865"); // 招商中证半导体产业ETF发起式联接C -> 标的中证半导指数 (公允价值，解决11.27场内ETF卡在10%而实际暴涨16.49%问题)
+        CODE_TARGET_MAP.put("008888", "0.980017"); // 华夏国证半导体芯片ETF联接C -> 标的国证芯片指数
+        CODE_TARGET_MAP.put("025857", "0.159326"); // 华夏中证电网设备主题ETF发起式联接C -> 标的电网设备指数
+        CODE_TARGET_MAP.put("561980", "2.931865"); // 561980 半导体设备ETF招商 -> 标的中证半导指数
 
         // 名称关键词 -> 指数 secid(与行情接口对齐)
         KEYWORD_INDEX.put("沪深300", "1.000300");
