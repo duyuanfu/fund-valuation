@@ -12,6 +12,7 @@ import {
   Card,
   Table,
   Tooltip,
+  Skeleton,
   message,
 } from 'antd'
 import {
@@ -50,65 +51,29 @@ function formatPct(val: number | null | undefined): string {
   return `${val.toFixed(2)}%`
 }
 
-export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisModalProps) {
-  const [loading, setLoading] = useState(false)
-  const [refreshingAi, setRefreshingAi] = useState(false)
-  const [data, setData] = useState<PortfolioDiagnosisView | null>(null)
-  const [activeTab, setActiveTab] = useState<'diagnosis' | 'stocks' | 'allocation'>('diagnosis')
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+/**
+ * 穿透重仓股票 Top 10 柱状图组件
+ * 封装局部 ref 与 useECharts，结合 double-tick 保证在标签页初次挂载时可靠渲染
+ */
+interface StockExposureChartProps {
+  topStocks: StockExposureItem[]
+  isMobile: boolean
+}
+
+function StockExposureChart({ topStocks, isMobile }: StockExposureChartProps) {
+  const chartElRef = useRef<HTMLDivElement | null>(null)
+  const { renderChart } = useECharts()
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768)
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
-
-  const stockChartRef = useRef<HTMLDivElement | null>(null)
-  const allocChartRef = useRef<HTMLDivElement | null>(null)
-  const { renderChart: renderStockChart } = useECharts()
-  const { renderChart: renderAllocChart } = useECharts()
-
-  const loadData = useCallback(async (forceRefresh = false) => {
-    if (forceRefresh) {
-      setRefreshingAi(true)
-    } else {
-      setLoading(true)
-    }
-    try {
-      const res = await api.getPortfolioDiagnosis(forceRefresh)
-      setData(res)
-      if (forceRefresh) {
-        message.success('已根据最新持仓刷新AI诊断')
-      }
-    } catch (e: any) {
-      message.error(e?.message || '获取持仓诊断失败')
-    } finally {
-      setLoading(false)
-      setRefreshingAi(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (open) {
-      loadData(false)
-    } else {
-      setData(null)
-      setActiveTab('diagnosis')
-    }
-  }, [open, loadData])
-
-  // 渲染 Top 10 重仓股柱状图
-  useEffect(() => {
-    if (!open || !data || activeTab !== 'stocks' || !stockChartRef.current) return
-    const topStocks = data.lookThrough?.topStockExposures || []
-    if (topStocks.length === 0) return
+    if (!chartElRef.current || topStocks.length === 0) return
 
     const reversed = [...topStocks].reverse()
     const names = reversed.map((s) => s.stockName || s.stockCode)
     const ratios = reversed.map((s) => Number(s.portfolioRatio.toFixed(2)))
 
-    const timer = setTimeout(() => {
-      renderStockChart(stockChartRef.current, {
+    const doRender = () => {
+      if (!chartElRef.current) return
+      renderChart(chartElRef.current, {
         tooltip: {
           trigger: 'axis',
           axisPointer: { type: 'shadow' },
@@ -168,16 +133,37 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
           },
         ],
       })
-    }, 50)
+    }
 
+    // 立即渲染并延时复检，确保首次挂载即显示
+    doRender()
+    const timer = setTimeout(doRender, 80)
     return () => clearTimeout(timer)
-  }, [open, data, activeTab, isMobile, renderStockChart])
+  }, [topStocks, isMobile, renderChart])
 
-  // 渲染资产配置环形图
+  return <div ref={chartElRef} style={{ width: '100%', height: isMobile ? 220 : 260 }} />
+}
+
+/**
+ * 资产配置环形图组件
+ * 封装局部 ref 与 useECharts，支持自适应尺寸
+ */
+interface AssetAllocationChartProps {
+  allocations: {
+    assetType: string
+    assetTypeLabel: string
+    ratio: number
+    holdingAmount: number
+  }[]
+  isMobile: boolean
+}
+
+function AssetAllocationChart({ allocations, isMobile }: AssetAllocationChartProps) {
+  const chartElRef = useRef<HTMLDivElement | null>(null)
+  const { renderChart } = useECharts()
+
   useEffect(() => {
-    if (!open || !data || activeTab !== 'allocation' || !allocChartRef.current) return
-    const allocations = data.lookThrough?.assetAllocations || []
-    if (allocations.length === 0) return
+    if (!chartElRef.current || allocations.length === 0) return
 
     const chartData = allocations.map((a) => ({
       name: a.assetTypeLabel,
@@ -185,8 +171,9 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
       ratio: a.ratio,
     }))
 
-    const timer = setTimeout(() => {
-      renderAllocChart(allocChartRef.current, {
+    const doRender = () => {
+      if (!chartElRef.current) return
+      renderChart(chartElRef.current, {
         tooltip: {
           trigger: 'item',
           formatter: (p: any) => {
@@ -219,10 +206,131 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
           },
         ],
       })
-    }, 50)
+    }
 
+    doRender()
+    const timer = setTimeout(doRender, 80)
     return () => clearTimeout(timer)
-  }, [open, data, activeTab, isMobile, renderAllocChart])
+  }, [allocations, isMobile, renderChart])
+
+  return <div ref={chartElRef} style={{ width: '100%', height: isMobile ? 200 : 230 }} />
+}
+
+/**
+ * 弹窗初次打开时的完整骨架屏，避免出现空白色块与标题孤立无内容的视觉跳跃
+ */
+function DiagnosisSkeleton({ isMobile }: { isMobile: boolean }) {
+  return (
+    <div style={{ padding: isMobile ? '6px 2px' : '12px 6px', minHeight: 460 }}>
+      {/* 顶部标签页占位 */}
+      <div style={{ display: 'flex', gap: 16, borderBottom: '1px solid #f1f5f9', paddingBottom: 10, marginBottom: 16 }}>
+        <Skeleton.Button active size="small" style={{ width: 100, height: 26, borderRadius: 6 }} />
+        <Skeleton.Button active size="small" style={{ width: 140, height: 26, borderRadius: 6 }} />
+        <Skeleton.Button active size="small" style={{ width: 140, height: 26, borderRadius: 6 }} />
+      </div>
+
+      {/* 顶部健康评分卡片骨架 */}
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+          borderRadius: 12,
+          padding: isMobile ? '16px 12px' : '20px 22px',
+          border: '1px solid #e2e8f0',
+          marginBottom: 16,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <Skeleton.Avatar active size={isMobile ? 54 : 64} shape="circle" />
+            <div>
+              <Skeleton.Input active size="small" style={{ width: 120, height: 20, marginBottom: 8, borderRadius: 4 }} />
+              <br />
+              <Skeleton.Input active size="small" style={{ width: 180, height: 14, borderRadius: 4 }} />
+            </div>
+          </div>
+          <Skeleton.Button active size="small" style={{ width: 84, height: 28, borderRadius: 6 }} />
+        </div>
+
+        {/* 4 维度评分条骨架 */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)',
+            gap: 10,
+          }}
+        >
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Skeleton.Input active size="small" style={{ width: 50, height: 14, borderRadius: 3 }} />
+                <Skeleton.Input active size="small" style={{ width: 28, height: 14, borderRadius: 3 }} />
+              </div>
+              <Skeleton.Button active block size="small" style={{ height: 6, borderRadius: 3 }} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* AI 诊断建议卡片骨架 */}
+      <div
+        style={{
+          borderRadius: 12,
+          border: '1px solid #e2e8f0',
+          background: '#ffffff',
+          padding: isMobile ? '14px 12px' : '18px 20px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <Skeleton.Input active size="small" style={{ width: 140, height: 18, borderRadius: 4 }} />
+          <Skeleton.Input active size="small" style={{ width: 100, height: 14, borderRadius: 4 }} />
+        </div>
+        <Skeleton active paragraph={{ rows: 4, width: ['100%', '92%', '85%', '60%'] }} title={false} />
+      </div>
+    </div>
+  )
+}
+
+export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisModalProps) {
+  const [loading, setLoading] = useState(false)
+  const [refreshingAi, setRefreshingAi] = useState(false)
+  const [data, setData] = useState<PortfolioDiagnosisView | null>(null)
+  const [activeTab, setActiveTab] = useState<'diagnosis' | 'stocks' | 'allocation'>('diagnosis')
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  const loadData = useCallback(async (forceRefresh = false) => {
+    if (forceRefresh) {
+      setRefreshingAi(true)
+    } else {
+      setLoading(true)
+    }
+    try {
+      const res = await api.getPortfolioDiagnosis(forceRefresh)
+      setData(res)
+      if (forceRefresh) {
+        message.success('已根据最新持仓刷新AI诊断')
+      }
+    } catch (e: any) {
+      message.error(e?.message || '获取持仓诊断失败')
+    } finally {
+      setLoading(false)
+      setRefreshingAi(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (open) {
+      loadData(false)
+    } else {
+      setData(null)
+      setActiveTab('diagnosis')
+    }
+  }, [open, loadData])
 
   // 得分颜色与文案判定
   const score = data?.healthScore ?? 0
@@ -580,6 +688,7 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
           <BarChartOutlined /> {isMobile ? '持仓穿透' : '穿透重仓股票 (Top 10)'}
         </span>
       ),
+      forceRender: true,
       children: (
         <div>
           {/* 精简信息条 */}
@@ -605,7 +714,10 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
 
           {/* 柱状图展示 */}
           <div style={{ marginBottom: 14 }}>
-            <div ref={stockChartRef} style={{ width: '100%', height: isMobile ? 220 : 260 }} />
+            <StockExposureChart
+              topStocks={data?.lookThrough?.topStockExposures || []}
+              isMobile={isMobile}
+            />
           </div>
 
           {/* 明细表格 */}
@@ -627,6 +739,7 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
           <PieChartOutlined /> {isMobile ? '资产配置' : '资产配置与交叉重叠'}
         </span>
       ),
+      forceRender: true,
       children: (
         <div>
           <div
@@ -639,7 +752,10 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
           >
             {/* 资产类别分布图 */}
             <Card size="small" title={<span style={{ fontSize: 13 }}>资产大类分布</span>} style={{ borderRadius: 8 }}>
-              <div ref={allocChartRef} style={{ width: '100%', height: isMobile ? 200 : 230 }} />
+              <AssetAllocationChart
+                allocations={data?.lookThrough?.assetAllocations || []}
+                isMobile={isMobile}
+              />
             </Card>
 
             {/* 资产配置明细 */}
@@ -738,16 +854,19 @@ export function PortfolioDiagnosisModal({ open, onClose }: PortfolioDiagnosisMod
         body: { maxHeight: isMobile ? '82vh' : '75vh', overflowY: 'auto', padding: isMobile ? '4px 0' : '8px 12px' },
       }}
     >
-      <Spin spinning={loading} tip="正在计算持仓穿透与健康评分...">
+      <Spin spinning={loading} tip={loading && !data ? '正在计算持仓穿透与健康评分...' : undefined}>
         {data ? (
           <Tabs
             activeKey={activeTab}
             onChange={(key) => setActiveTab(key as any)}
             items={items}
             size={isMobile ? 'small' : 'middle'}
+            destroyOnHidden={false}
           />
+        ) : loading ? (
+          <DiagnosisSkeleton isMobile={isMobile} />
         ) : (
-          !loading && <Empty description="暂无持仓数据" />
+          <Empty description="暂无持仓数据" style={{ padding: '48px 0' }} />
         )}
       </Spin>
     </Modal>

@@ -26,6 +26,7 @@ import {
   SwapOutlined,
   SoundOutlined,
   BellOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import type { ColumnsType } from 'antd/es/table'
@@ -353,7 +354,8 @@ function MobileSortableCard({
 
 /* ------------------ 主页面组件 ------------------ */
 export default function WatchlistPage() {
-  const { estimates, loading, error, addBatch, remove, reorder } = useWatchlist()
+  const { estimates, loading, error, refresh, addBatch, remove, reorder } = useWatchlist()
+  const [refreshing, setRefreshing] = useState(false)
   const navigate = useNavigate()
 
   const [adding, setAdding] = useState(false)
@@ -645,12 +647,12 @@ export default function WatchlistPage() {
   return (
     <div
       style={{
-        padding: isMobile ? '16px 12px 48px 12px' : '28px 32px',
+        padding: isMobile ? '12px 12px 64px 12px' : '20px 24px 64px 24px',
         maxWidth: 1200,
         margin: '0 auto',
       }}
     >
-      {/* 顶部工具栏 (与持仓估值统一风格 · 靠右紧凑简短按钮) */}
+      {/* 顶部工具栏 (与持仓估值 100% 像素级对齐 · 4个按钮) */}
       <div
         style={{
           display: 'flex',
@@ -659,15 +661,42 @@ export default function WatchlistPage() {
           flexWrap: 'wrap',
           gap: 10,
           marginBottom: 14,
+          minHeight: 32,
         }}
       >
         <div>
-          <span style={{ fontSize: 13, color: '#64748b', fontWeight: 500 }}>
+          <span style={{ fontSize: 13, color: '#64748b', fontWeight: 500, lineHeight: '32px' }}>
             共 {estimates.length} 只自选
           </span>
         </div>
 
         <Space size={8} style={{ marginLeft: 'auto' }}>
+          <Button
+            size={isMobile ? 'small' : 'middle'}
+            icon={
+              pctSort === 'desc' ? (
+                <ArrowDownOutlined style={{ color: '#dc2626' }} />
+              ) : pctSort === 'asc' ? (
+                <ArrowUpOutlined style={{ color: '#16a34a' }} />
+              ) : (
+                <SwapOutlined />
+              )
+            }
+            type={pctSort !== 'default' ? 'primary' : 'default'}
+            ghost={pctSort !== 'default'}
+            style={{ borderRadius: 8 }}
+            onClick={() => {
+              if (isSorting) setIsSorting(false)
+              setPctSort((prev) => (prev === 'default' ? 'desc' : prev === 'desc' ? 'asc' : 'default'))
+            }}
+          >
+            {pctSort === 'desc'
+              ? (isMobile ? '降序' : '涨幅降序')
+              : pctSort === 'asc'
+              ? (isMobile ? '升序' : '涨幅升序')
+              : (isMobile ? '排序' : '收益率排序')}
+          </Button>
+
           <Button
             size={isMobile ? 'small' : 'middle'}
             icon={<BellOutlined style={{ color: '#d97706' }} />}
@@ -677,33 +706,25 @@ export default function WatchlistPage() {
             {isMobile ? '提醒' : '消息提醒'}
           </Button>
 
-          {estimates.length > 1 && (
-            <Button
-              size={isMobile ? 'small' : 'middle'}
-              icon={
-                pctSort === 'desc' ? (
-                  <ArrowDownOutlined style={{ color: '#dc2626' }} />
-                ) : pctSort === 'asc' ? (
-                  <ArrowUpOutlined style={{ color: '#16a34a' }} />
-                ) : (
-                  <SwapOutlined />
-                )
+          <Button
+            size={isMobile ? 'small' : 'middle'}
+            icon={<ReloadOutlined spin={refreshing} />}
+            loading={refreshing}
+            style={{ borderRadius: 8 }}
+            onClick={async () => {
+              setRefreshing(true)
+              try {
+                await refresh()
+                message.success('已刷新最新自选估值')
+              } catch {
+                /* ignore */
+              } finally {
+                setRefreshing(false)
               }
-              type={pctSort !== 'default' ? 'primary' : 'default'}
-              ghost={pctSort !== 'default'}
-              style={{ borderRadius: 8 }}
-              onClick={() => {
-                if (isSorting) setIsSorting(false)
-                setPctSort((prev) => (prev === 'default' ? 'desc' : prev === 'desc' ? 'asc' : 'default'))
-              }}
-            >
-              {pctSort === 'desc'
-                ? (isMobile ? '降序' : '涨幅降序')
-                : pctSort === 'asc'
-                ? (isMobile ? '升序' : '涨幅升序')
-                : (isMobile ? '排序' : '收益率排序')}
-            </Button>
-          )}
+            }}
+          >
+            {isMobile ? '刷新' : '刷新估值'}
+          </Button>
 
           {isMobile && estimates.length > 1 && (
             <Button

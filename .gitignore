@@ -59,3 +59,14 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 *$py.class
+
+# Agent & Skills
+.agent/
+.agents/
+.claude/
+agent/
+skills-lock.json
+
+# Media kit temporary files
+media_kit/temp/
+media_kit/**/.hyperframes/

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>基金实时估值系统 - B站宣传片 (HyperFrames)</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg-grad: linear-gradient(135deg, #f8fafc 0%, #edf2f7 50%, #e2e8f0 100%);
+        --primary: #2563eb;
+        --danger: #dc2626;
+        --success: #16a34a;
+        --ink: #0f172a;
+        --ink-sub: #475569;
+        --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #f8fafc;
+        font-family: var(--font-main);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        background: var(--bg-grad);
+        overflow: hidden;
+      }
+
+      /* macOS 主视窗卡片 */
+      .window-frame {
+        position: absolute;
+        left: 50px;
+        top: 40px;
+        width: 1820px;
+        height: 840px;
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 20px 40px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* macOS 顶部工具栏 */
+      .window-header {
+        height: 48px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        gap: 8px;
+      }
+      .dot { width: 12px; height: 12px; border-radius: 50%; }
+      .dot-red { background: #ef4444; }
+      .dot-yellow { background: #f59e0b; }
+      .dot-green { background: #10b981; }
+
+      .header-title {
+        margin-left: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #64748b;
+        letter-spacing: 0.5px;
+      }
+      .header-badge {
+        margin-left: auto;
+        padding: 3px 10px;
+        background: #eff6ff;
+        color: #2563eb;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid #bfdbfe;
+      }
+
+      /* 分镜容器 */
+      .scene-body {
+        flex: 1;
+        padding: 40px 60px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        position: relative;
+      }
+
+      .scene-title {
+        font-size: 42px;
+        font-weight: 800;
+        color: var(--ink);
+        letter-spacing: -0.5px;
+        line-height: 1.2;
+      }
+      .scene-subtitle {
+        font-size: 20px;
+        color: var(--ink-sub);
+        margin-top: 12px;
+        line-height: 1.5;
+      }
+
+      /* 通用卡片流与网格 */
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        margin-top: 36px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 28px;
+        margin-top: 36px;
+      }
+      .card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 24px;
+      }
+      .card-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: #1e293b;
+      }
+      .card-num {
+        font-size: 32px;
+        font-weight: 800;
+        margin-top: 8px;
+      }
+      .num-up { color: var(--danger); }
+      .num-down { color: var(--success); }
+
+      /* 底部悬浮毛玻璃字幕条 */
+      .subtitle-bar {
+        position: absolute;
+        bottom: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 14px 36px;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(12px);
+        border: 1px solid #cbd5e1;
+        border-radius: 30px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        max-width: 1400px;
+      }
+      .subtitle-text {
+        font-size: 22px;
+        font-weight: 700;
+        color: #0f172a;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="48"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- 主窗口 -->
+      <div class="window-frame">
+        <div class="window-header">
+          <div class="dot dot-red"></div>
+          <div class="dot dot-yellow"></div>
+          <div class="dot dot-green"></div>
+          <div class="header-title" id="window-tag">基金实时估值系统 · Fund Valuation</div>
+          <div class="header-badge" id="window-status">直连交易所行情</div>
+        </div>
+
+        <div class="scene-body">
+          <!-- 分镜 1: 痛点暴击 -->
+          <div id="scene-1" class="clip" data-start="0" data-duration="8" data-track-index="0" style="position: absolute; inset: 40px 60px;">
+            <div class="scene-title">官方估值全面下架，下午2点半还在盲猜？</div>
+            <div class="scene-subtitle">大盘剧烈震荡 · 白天两眼一抹黑 · 晚上八点被迫开盲盒！</div>
+            <div class="grid-3">
+              <div class="card" style="border-left: 4px solid #ef4444;">
+                <div class="card-title">白天大盘剧烈上蹿下跳</div>
+                <div class="card-num num-down">-2.85%</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 8px;">净值估算被全面下架，无法知晓盘中盈亏</div>
+              </div>
+              <div class="card" style="border-left: 4px solid #f59e0b;">
+                <div class="card-title">15:00 申赎决策黄金窗口</div>
+                <div class="card-num" style="color: #d97706;">14:30 盲盒</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 8px;">无法及时止盈或补仓，只能被动承受回撤</div>
+              </div>
+              <div class="card" style="border-left: 4px solid #3b82f6;">
+                <div class="card-title">自研穿透估值神器</div>
+                <div class="card-num" style="color: #2563eb;">秒级打点</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 8px;">重仓股票穿透 + 纯债久期模型，全天掌控</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分镜 2: 自选大盘高频追踪 -->
+          <div id="scene-2" class="clip" data-start="8" data-duration="8" data-track-index="0" style="position: absolute; inset: 40px 60px; opacity: 0;">
+            <div class="scene-title">直通公开撮合行情 · 自选大盘高频毫秒追踪</div>
+            <div class="scene-subtitle">逗号批量导入 · 单轴吸附拖拽排序 · 红绿涨跌药丸一览无余</div>
+            <div class="grid-3">
+              <div class="card">
+                <div class="card-title">易方达消费行业 (110022)</div>
+                <div class="card-num num-up">+1.85%</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 4px;">最新估算净值: 2.3450</div>
+              </div>
+              <div class="card">
+                <div class="card-title">招商中证白酒指数 (161725)</div>
+                <div class="card-num num-up">+2.42%</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 4px;">最新估算净值: 0.8920</div>
+              </div>
+              <div class="card">
+                <div class="card-title">富国天惠成长混合 (161005)</div>
+                <div class="card-num num-down">-0.68%</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 4px;">最新估算净值: 2.1280</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分镜 3: 独家日内分时走势图 -->
+          <div id="scene-3" class="clip" data-start="16" data-duration="8" data-track-index="0" style="position: absolute; inset: 40px 60px; opacity: 0;">
+            <div class="scene-title">独家绘制日内全天实时分时脉冲曲线</div>
+            <div class="scene-subtitle">全天240点动态分时折线 · 均线基准对比 · 最佳买卖点清晰可见</div>
+            <div class="card" style="margin-top: 28px; height: 320px; display: flex; flex-direction: column; justify-content: center; background: #ffffff;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <span style="font-weight: 700; font-size: 20px; color: #0f172a;">易方达消费行业 09:30 - 15:00 分时上扬走势</span>
+                <span style="color: #dc2626; font-weight: 800; font-size: 24px;">今日盘中估值: +1.85% 📈</span>
+              </div>
+              <div style="height: 180px; width: 100%; border-bottom: 2px solid #e2e8f0; position: relative;">
+                <svg width="100%" height="100%" viewBox="0 0 1000 180" preserveAspectRatio="none">
+                  <path d="M0,130 Q200,90 400,110 T700,40 T1000,20 L1000,180 L0,180 Z" fill="rgba(220, 38, 38, 0.08)"/>
+                  <path d="M0,130 Q200,90 400,110 T700,40 T1000,20" fill="none" stroke="#dc2626" stroke-width="4"/>
+                  <line x1="0" y1="130" x2="1000" y2="130" stroke="#94a3b8" stroke-dasharray="4,4" stroke-width="2"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分镜 4: 双核穿透引擎 -->
+          <div id="scene-4" class="clip" data-start="24" data-duration="8" data-track-index="0" style="position: absolute; inset: 40px 60px; opacity: 0;">
+            <div class="scene-title">双核硬核穿透引擎：股票前十穿透 + 纯债久期模型</div>
+            <div class="scene-subtitle">股票基金逐只权重加权穿透 · 纯债跟踪十年期国债收益率，杜绝失真</div>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title">偏股/混合基金：前十大重仓深度穿透</div>
+                <div style="margin-top: 16px; font-size: 15px; color: #334155; line-height: 2;">
+                  • 贵州茅台 (600519): 9.85% 权重 ➔ +1.50%<br/>
+                  • 五粮液 (000858): 8.42% 权重 ➔ +2.10%<br/>
+                  • 腾讯控股 (00700): 7.15% 权重 ➔ +0.95%<br/>
+                  • 自动加权实时聚合，秒算真实净值
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-title">纯债/债券基金：十年期国债久期模型</div>
+                <div style="margin-top: 16px; font-size: 15px; color: #334155; line-height: 2;">
+                  • 基准收益率: 103.TY00Y (中债10年期国债)<br/>
+                  • 组合久期加权: 动态敏感性测算<br/>
+                  • 彻底告别白天估值恒定为 0 的行业通病<br/>
+                  • 波动清晰可测，防范债市震荡回撤
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分镜 5: 对标支付宝4大指标与今日收益 -->
+          <div id="scene-5" class="clip" data-start="32" data-duration="8" data-track-index="0" style="position: absolute; inset: 40px 60px; opacity: 0;">
+            <div class="scene-title">对标支付宝4大核心指标 · 盘中秒算今日实收到手盈亏</div>
+            <div class="scene-subtitle">持有金额、昨日收益、持有收益与收益率4向智能联动，不让赚亏留盲区</div>
+            <div class="grid-3">
+              <div class="card" style="border-top: 4px solid #2563eb;">
+                <div class="card-title">持仓总资产现值</div>
+                <div class="card-num" style="color: #0f172a;">158,620.00元</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 8px;">实时持仓市值动态测算</div>
+              </div>
+              <div class="card" style="border-top: 4px solid #dc2626;">
+                <div class="card-title">今日预估实收收益</div>
+                <div class="card-num num-up">+1,985.60元</div>
+                <div style="font-size: 14px; color: #dc2626; margin-top: 8px;">今日综合涨跌: +1.27%</div>
+              </div>
+              <div class="card" style="border-top: 4px solid #16a34a;">
+                <div class="card-title">累计持有收益</div>
+                <div class="card-num num-up">+18,450.00元</div>
+                <div style="font-size: 14px; color: #64748b; margin-top: 8px;">持有收益率: +13.16%</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分镜 6: 响应式与开源号召 -->
+          <div id="scene-6" class="clip" data-start="40" data-duration="8" data-track-index="0" style="position: absolute; inset: 40px 60px; opacity: 0;">
+            <div class="scene-title">手机电脑全端自适应 · 全量代码开源免费体验</div>
+            <div class="scene-subtitle">体验地址 https://fund.trythis.pw/ · GitHub开源分享，求一键三连支持！</div>
+            <div class="card" style="margin-top: 24px; text-align: center; padding: 48px 24px; background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);">
+              <div style="font-size: 28px; font-weight: 800; color: #1e3a8a;">🚀 立即在线体验与获取开源源码</div>
+              <div style="font-size: 18px; color: #2563eb; margin-top: 12px; font-family: monospace;">https://fund.trythis.pw/</div>
+              <div style="font-size: 16px; color: #64748b; margin-top: 8px;">GitHub: https://github.com/duyuanfu/fund-valuation</div>
+              <div style="margin-top: 24px; font-size: 22px; font-weight: 700; color: #0f172a;">
+                👍 点赞 · 🪙 投币 · ⭐ 收藏 · 一键三连就是最大的支持！
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部悬浮毛玻璃字幕 -->
+      <div class="subtitle-bar">
+        <span style="font-size: 20px;">💡</span>
+        <span class="subtitle-text" id="live-subtitle">官方估值下线后，你是不是也每天下午两点半看着大盘乱跳，收益全靠盲猜？</span>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // 6 个分镜丝滑交替 (0s-8s, 8s-16s, 16s-24s, 24s-32s, 32s-40s, 40s-48s)
+      tl.to("#scene-1", { opacity: 0, duration: 0.5 }, 7.5);
+      tl.to("#scene-2", { opacity: 1, duration: 0.5 }, 8.0);
+      tl.to("#scene-2", { opacity: 0, duration: 0.5 }, 15.5);
+      tl.to("#scene-3", { opacity: 1, duration: 0.5 }, 16.0);
+      tl.to("#scene-3", { opacity: 0, duration: 0.5 }, 23.5);
+      tl.to("#scene-4", { opacity: 1, duration: 0.5 }, 24.0);
+      tl.to("#scene-4", { opacity: 0, duration: 0.5 }, 31.5);
+      tl.to("#scene-5", { opacity: 1, duration: 0.5 }, 32.0);
+      tl.to("#scene-5", { opacity: 0, duration: 0.5 }, 39.5);
+      tl.to("#scene-6", { opacity: 1, duration: 0.5 }, 40.0);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

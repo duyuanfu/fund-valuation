@@ -15,7 +15,7 @@
 ## 一、 项目背景与核心参数填报
 - **项目名称**：[如：基金实时估值系统 / Fund Valuation]
 - **项目定位**：[如：解决盘中基金盈亏盲盒的日内高频估值穿透与持仓收益测算工具]
-- **体验网址**：[如：http://trythis.pw]
+- **体验网址**：[如：https://fund.trythis.pw/]
 - **开源地址**：[如：https://github.com/xxxx/xxxx]
 - **核心技术栈**：[如：Spring Boot 3, React 19, TypeScript, Ant Design, ECharts, MySQL]
 - **核心功能全景链路**（必须涵盖产品各核心维度，不遗漏）：

@@ -362,8 +362,8 @@ export default function PortfolioPage() {
 
 
   return (
-    <div style={{ maxWidth: 1080, margin: '0 auto', padding: isMobile ? '12px 12px 64px 12px' : '20px 24px 64px 24px' }}>
-      {/* 顶部标题与操作栏 (与自选页结构高度一致) */}
+    <div style={{ maxWidth: 1200, margin: '0 auto', padding: isMobile ? '12px 12px 64px 12px' : '20px 24px 64px 24px' }}>
+      {/* 顶部标题与操作栏 (与自选页结构 100% 像素级对齐 · 4个按钮) */}
       <div
         style={{
           display: 'flex',
@@ -372,10 +372,11 @@ export default function PortfolioPage() {
           flexWrap: 'wrap',
           gap: 10,
           marginBottom: 14,
+          minHeight: 32,
         }}
       >
         <div>
-          <span style={{ fontSize: 13, color: '#64748b', fontWeight: 500 }}>
+          <span style={{ fontSize: 13, color: '#64748b', fontWeight: 500, lineHeight: '32px' }}>
             共 {data?.items?.length ?? 0} 只持仓
           </span>
         </div>
